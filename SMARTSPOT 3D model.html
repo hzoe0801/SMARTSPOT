@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>SMARTSPOT 3D model</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#e8eceb;--ink:#17262b;--mute:#52656b;--panel:#f7f9f8;--line:#b8c6c4;--accent:#0f5c6e;--on:#fff;--amber:#e8a200}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10181b;--ink:#e6eeee;--mute:#9db1b5;--panel:#182327;--line:#2b3b40;--accent:#6cc4d6;--on:#0b1417}}
+:root[data-theme="dark"]{--bg:#10181b;--ink:#e6eeee;--mute:#9db1b5;--panel:#182327;--line:#2b3b40;--accent:#6cc4d6;--on:#0b1417}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+body{margin:0;height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif}
+header{padding:14px 18px 4px}h1{font-size:1.3rem;margin:0}
+header p{margin:2px 0 0;color:var(--mute);font-size:.9rem}
+#stage{flex:1;min-height:320px;position:relative;touch-action:none;cursor:grab}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:10px 18px 4px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+button{font:inherit;padding:8px 14px;border:0;background:var(--panel);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+.act{border:1px solid var(--line);border-radius:8px}
+button:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+#cap{padding:6px 18px 6px;margin:0;max-width:72ch;font-size:.95rem;line-height:1.45}
+#log{padding:0 18px 14px;margin:0;color:var(--mute);font-size:.9rem;white-space:pre-line;line-height:1.5}
+</style></head><body>
+<header><h1>SMARTSPOT</h1><p>Low-fidelity 3D model: one counter box, three sensor gates. Drag to rotate, scroll to zoom.</p></header>
+<div id="stage"></div>
+<div class="bar">
+<div class="seg" role="group" aria-label="Camera view"><button data-v="overview" aria-pressed="true">Overview</button><button data-v="outside" aria-pressed="false">Outside</button><button data-v="inside" aria-pressed="false">Inside</button></div>
+<button class="act" id="walk">Start traffic</button><button class="act" id="spd">Time 1x</button><button class="act" id="reset">Reset counters</button>
+</div>
+<p id="cap"></p><p id="log"></p>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.outputEncoding=THREE.sRGBEncoding;
+stage.appendChild(renderer.domElement);const cv=renderer.domElement;
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,100);
+scene.add(new THREE.HemisphereLight(0xffffff,0x6b7f84,.95));
+const sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(4,8,6);scene.add(sun);
+const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.7,metalness:.1});
+function B(w,h,d,c,x,y,z,p){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);(p||scene).add(m);return m}
+function Cy(r,h,c,x,y,z,p){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,32),M(c));m.position.set(x,y,z);(p||scene).add(m);return m}
+function label(t,h,x,y,z,p,flip){const c=document.createElement('canvas');c.width=256;c.height=40;const g=c.getContext('2d');
+g.fillStyle='rgba(23,38,43,.88)';g.fillRect(0,0,256,40);g.fillStyle='#fff';g.font='bold 22px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(t,128,21);
+const tx=new THREE.CanvasTexture(c);tx.encoding=THREE.sRGBEncoding;
+const m=new THREE.Mesh(new THREE.PlaneGeometry(h*6.4,h),new THREE.MeshBasicMaterial({map:tx}));m.position.set(x,y,z);if(flip)m.rotation.y=Math.PI;p.add(m)}
+const gr=new THREE.Mesh(new THREE.CircleGeometry(17,56),M(0x8da1a4));gr.rotation.x=-Math.PI/2;gr.position.x=3;scene.add(gr);
+// counter box
+const W=3,H=1.8,D=1.2,T=.07,TEAL=0x1f6f85;
+B(3.5,.5,1.7,0x8c6d4a,-5.2,.25,-.5);
+const dev=new THREE.Group();dev.position.set(-5.2,1.4,-.5);scene.add(dev);
+B(W,H,T,TEAL,0,0,-D/2+T/2,dev);B(T,H,D,TEAL,-W/2+T/2,0,0,dev);B(T,H,D,TEAL,W/2-T/2,0,0,dev);
+const topW=B(W,T,D,TEAL,0,H/2-T/2,0,dev);B(W,T,D,TEAL,0,-H/2+T/2,0,dev);
+const hd=new THREE.Mesh(new THREE.TorusGeometry(.6,.05,8,28,Math.PI),M(0x1b2226));hd.position.y=H/2;dev.add(hd);
+B(1.1,.8,.05,0x0a6aa8,-.1,-.1,-.5,dev);B(.6,.16,.03,0x1b2226,-.1,.05,-.47,dev);label('Arduino Uno',.12,-.1,.42,-.45,dev);
+B(.45,.55,.05,0x2a9d5c,-1.05,.25,-.5,dev);Cy(.15,.04,0xcfd3d6,-1.05,.25,-.46,dev).rotation.x=Math.PI/2;label('RTC clock',.12,-1.05,.7,-.45,dev);
+B(.45,.6,.05,0x3b3f9a,1,.25,-.5,dev);B(.3,.2,.04,0xbbbbbb,1,.45,-.47,dev);label('microSD log',.12,1,.7,-.45,dev);
+B(.55,.62,.05,0x8e44ad,1.05,-.4,-.5,dev);
+for(let k=0;k<3;k++)Cy(.06,.1,0x222222,.93+k*.12,-.3,-.45,dev).rotation.x=Math.PI/2;
+label('IR receivers A B C',.11,1.05,-.77,-.45,dev);
+function wire(p,c){const cu=new THREE.CatmullRomCurve3(p.map(a=>new THREE.Vector3(...a)));dev.add(new THREE.Mesh(new THREE.TubeGeometry(cu,24,.02,6),M(c)))}
+wire([[-.6,.1,-.46],[-.8,.2,-.4],[-.85,.25,-.46]],0xd9534f);
+wire([[.45,.1,-.46],[.7,.3,-.4],[.8,.3,-.46]],0x5bc0de);
+wire([[.78,-.35,-.46],[.55,-.3,-.4],[.45,-.25,-.46]],0x2ecc71);
+wire([[-.1,.3,-.46],[-.9,.75,-.1],[-1.45,.7,.55]],0xe8a200);
+[0x2ecc71,0xf0ad4e,0x5bc0de].forEach((c,i)=>wire([[1.1,-.55,-.46],[1.3,-.4-i*.14,-.3],[1.46,-.4-i*.14,0]],c));
+// lid
+const lid=new THREE.Group();lid.position.set(-W/2,0,D/2);dev.add(lid);
+B(W,H,T,0x2a8aa3,W/2,0,-T/2,lid);B(2,.5,.03,0x0d6b3a,W/2,.45,-T-.02,lid);
+label('16x2 LCD (back)',.12,W/2,.45,-T-.045,lid,true);
+B(2.3,.62,.04,0x10171a,W/2,.45,.02,lid);label('16x2 LCD',.12,W/2,.84,.02,lid);
+const lc=document.createElement('canvas');lc.width=512;lc.height=128;const lg=lc.getContext('2d');
+const ltx=new THREE.CanvasTexture(lc);ltx.encoding=THREE.sRGBEncoding;
+const scr=new THREE.Mesh(new THREE.PlaneGeometry(2.14,.5),new THREE.MeshBasicMaterial({map:ltx}));scr.position.set(W/2,.45,.045);lid.add(scr);
+const dials=[];
+function dial(lx,id){const g=new THREE.Group();g.position.set(W/2+lx,-.3,0);lid.add(g);
+const c=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.14,32),M(0xdde5e4));c.rotation.x=Math.PI/2;c.position.z=.07;c.userData.id=id;g.add(c);dials.push(c);
+B(.06,.22,.03,0xe8a200,0,.2,.15,g);return g}
+const dLoc=dial(-.95,'loc'),dRun=dial(-.15,'run');
+const led=new THREE.Mesh(new THREE.SphereGeometry(.09,16,16),new THREE.MeshStandardMaterial({color:0x2ecc71,emissive:0x2ecc71,emissiveIntensity:.8}));led.position.set(W/2+.55,-.3,.08);lid.add(led);
+const sw=B(.16,.28,.06,0x1b2226,W/2+1.1,-.3,.04,lid);sw.userData.id='pwr';dials.push(sw);const rk=B(.1,.12,.04,0xdde5e4,W/2+1.1,-.25,.08,lid);
+label('CHANGE LOCATION',.12,W/2-.95,-.76,.02,lid);label('START / STOP',.12,W/2-.15,-.76,.02,lid);label('STATUS',.12,W/2+.55,-.76,.02,lid);label('POWER',.12,W/2+1.1,-.76,.02,lid);
+// three sensor gates, each with its own traffic
+const SH=[0xd9534f,0x3b82c4,0xe8a200,0x4aa56b,0x9b59b6];
+const G=[{n:'A',x:0,rate:13,spd:1.5},{n:'B',x:6,rate:30,spd:2.3},{n:'C',x:12,rate:6,spd:1.1}];
+G.forEach((L,i)=>{L.cnt=0;L.tot=0;L.next=Math.random()*60/L.rate;L.pool=[];
+B(3.2,.02,12,0xb9c6c8,L.x,.01,0);
+for(const s of[-1,1]){B(.3,1.6,.3,0x6d7b7f,L.x+s*1.8,.8,0);B(.18,.3,.22,s<0?0x1b2226:0x2a6f97,L.x+s*1.66,.95,0);
+const d=new THREE.Mesh(new THREE.SphereGeometry(.05,10,10),new THREE.MeshBasicMaterial({color:s<0?0xe8a200:0x9ad0ff}));d.position.set(L.x+s*1.57,.95,0);scene.add(d)}
+label('IR emitter',.13,L.x-1.8,1.82,.2,scene);label('IR receiver',.13,L.x+1.8,1.82,.2,scene);label('LOCATION '+L.n,.24,L.x,2.35,0,scene);
+L.beam=new THREE.MeshBasicMaterial({color:0xe8a200});
+for(let k=0;k<13;k++){const m=new THREE.Mesh(new THREE.BoxGeometry(.14,.03,.03),L.beam);m.position.set(L.x-1.5+k*.25,.95,0);scene.add(m)}
+const cb=new THREE.CatmullRomCurve3([[-3.7,1-i*.14,-.5],[-3.5,.12,-1.2-i*.3],[L.x+2.4,.04,-1.2-i*.3],[L.x+1.8,.35,-.2]].map(a=>new THREE.Vector3(...a)));
+scene.add(new THREE.Mesh(new THREE.TubeGeometry(cb,40,.03,6),M(0x111111)));
+for(let k=0;k<12;k++){const g=new THREE.Group();g.visible=false;Cy(.2,.85,0x2d3b40,0,.425,0,g);const t=Cy(.27,.65,0xd9534f,0,1.17,0,g);
+const h=new THREE.Mesh(new THREE.SphereGeometry(.2,16,16),M(0xe0b48f));h.position.y=1.65;g.add(h);scene.add(g);L.pool.push({g,t,on:false,v:1})}});
+// state
+let sel=0,running=true,power=true,walking=false,ts=1,simT=0,Wt=0;const pad=(n,l)=>String(n).padStart(l,'0');
+function clearAll(){G.forEach(L=>{L.cnt=0;L.tot=0});Wt=0}
+function draw(){const s=630*60+Math.floor(simT),m=Math.floor(s/60)%1440,h=Math.floor(m/60);
+const tm=(h%12||12)+':'+pad(m%60,2)+' '+(h>=12?'PM':'AM'),L=G[sel],nm='LOC '+L.n,rt=running?tm:'STOPPED';
+lg.fillStyle=power?'#b5d08a':'#2d3a2b';lg.fillRect(0,0,512,128);
+if(power){lg.fillStyle='#1e2a14';lg.font='bold 40px "Courier New",monospace';lg.textAlign='center';
+lg.fillText(nm+' '.repeat(16-nm.length-rt.length)+rt,256,50);lg.fillText('CNT:'+pad(L.cnt,2)+' TOT:'+pad(L.tot,4),256,102)}
+ltx.needsUpdate=true;dLoc.rotation.z=-sel*.9;dRun.rotation.z=running?0:-1.2;rk.position.y=power?-.25:-.35;
+document.getElementById('log').textContent='Stored for every location (all keep counting in the background):\n'+G.map(L=>'Location '+L.n+':  CNT '+L.cnt+',  TOTAL '+L.tot).join('\n')}
+draw();setInterval(draw,250);
+const V={overview:{t:[3,.9,0],r:21,th:.3,ph:1.1,lid:0,c:'One counter box serves three sensor gates. Press "Start traffic": every location counts its own pedestrians, whichever one the LCD is showing. Click the left dial to switch the display.'},
+outside:{t:[-5.2,1.4,-.5],r:5.6,th:.3,ph:1.4,lid:0,c:'Front panel: 16x2 LCD (location, time, CNT = people this minute, TOT = running total), a location dial, a start/stop dial, a status LED and a power switch. Click the dials and the switch. CNT restarts every 60 seconds; TOT does not. Power off clears everything.'},
+inside:{t:[-5.8,1.3,.4],r:6.4,th:.3,ph:1.42,lid:-1.9,c:'Three sensor cables enter the box and reach the IR receivers, which feed the Arduino Uno. The RTC module supplies the time and the microSD module logs every crossing with its location.'}};
+const goal={th:.3,ph:1.1,r:21,t:new THREE.Vector3(3,.9,0),lid:0},cur={th:.3,ph:1.1,r:21,t:new THREE.Vector3(3,.9,0)};
+const cap=document.getElementById('cap');
+function setView(k){const v=V[k];goal.t.set(...v.t);goal.r=v.r;goal.th=v.th;goal.ph=v.ph;goal.lid=v.lid;cap.textContent=v.c;
+document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===k))}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>setView(b.dataset.v));setView('overview');
+const wb=document.getElementById('walk');wb.onclick=()=>{walking=!walking;wb.textContent=walking?'Pause traffic':'Start traffic'};
+const sb=document.getElementById('spd');sb.onclick=()=>{ts=ts===1?5:ts===5?10:1;sb.textContent='Time '+ts+'x'};
+document.getElementById('reset').onclick=()=>{clearAll();draw()};
+let drag=null;const ray=new THREE.Raycaster();
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;goal.th-=(e.clientX-drag.x)*.008;goal.ph=Math.min(1.75,Math.max(.35,goal.ph-(e.clientY-drag.y)*.008));drag.x=e.clientX;drag.y=e.clientY});
+cv.addEventListener('pointerup',e=>{if(drag&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<5){const r=cv.getBoundingClientRect();
+ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1),cam);
+const h=ray.intersectObjects(dials)[0];if(h){const id=h.object.userData.id;
+if(id==='loc')sel=(sel+1)%3;else if(id==='run')running=!running;else{power=!power;if(!power)clearAll()}draw()}}drag=null});
+cv.addEventListener('wheel',e=>{e.preventDefault();goal.r=Math.min(30,Math.max(3,goal.r*(1+e.deltaY*.001)))},{passive:false});
+new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}).observe(stage);
+let last=performance.now();
+function tick(now){const dt=Math.min((now-last)/1000,.05);last=now;const k=Math.min(1,dt*6),ds=dt*ts,vis=Math.min(ts,3);
+for(const a of['th','ph','r'])cur[a]+=(goal[a]-cur[a])*k;cur.t.lerp(goal.t,k);
+cam.position.set(cur.t.x+cur.r*Math.sin(cur.ph)*Math.sin(cur.th),cur.t.y+cur.r*Math.cos(cur.ph),cur.t.z+cur.r*Math.sin(cur.ph)*Math.cos(cur.th));cam.lookAt(cur.t);
+lid.rotation.y+=(goal.lid-lid.rotation.y)*k;topW.visible=hd.visible=lid.rotation.y>-.5;
+const counting=power&&running;let any=false;
+if(power){simT+=ds}
+if(counting){Wt+=ds;if(Wt>=60){Wt-=60;G.forEach(L=>L.cnt=0)}}
+for(const L of G){let br=false;
+if(walking){L.next-=ds;if(L.next<=0){const w=L.pool.find(w=>!w.on);if(w){w.on=true;w.g.visible=true;w.g.position.set(L.x+(Math.random()-.5)*1.4,0,5);w.v=L.spd*(.85+Math.random()*.3);w.t.material.color.set(SH[Math.random()*SH.length|0])}L.next=-Math.log(1-Math.random())*60/L.rate}}
+for(const w of L.pool)if(w.on){const z=w.g.position.z,n=walking?z-w.v*vis*dt:z;w.g.position.z=n;
+if(z>0&&n<=0&&counting){L.cnt++;L.tot++}if(n<-5){w.on=false;w.g.visible=false}if(Math.abs(n)<.3)br=true}
+L.beam.color.set(br?0xff3b30:0xe8a200);if(br&&counting)any=true}
+const c=!power?0x222222:!running?0xe8a200:any?0xffffff:0x2ecc71;led.material.color.set(c);led.material.emissive.set(power?c:0x000000);
+renderer.render(scene,cam);requestAnimationFrame(tick)}
+requestAnimationFrame(tick);
+</script></body></html>
